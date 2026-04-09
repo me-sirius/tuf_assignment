@@ -355,6 +355,8 @@ const SkeletonRow = ({ isDark, width }) => (
    Main component
 ───────────────────────────────────────────────────────── */
 const WallCalendar = () => {
+  const MOBILE_BREAKPOINT = 860;
+
   const [currentDate, setCurrentDate] = useState(new Date());
   const [startDate, setStartDate] = useState(null);
   const [endDate, setEndDate] = useState(null);
@@ -372,6 +374,10 @@ const WallCalendar = () => {
   const [yearWindowStart, setYearWindowStart] = useState(0);
   const [direction, setDirection] = useState(1);
   const [mounted, setMounted] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth <= MOBILE_BREAKPOINT : false
+  );
+  const [isNotesPanelOpen, setIsNotesPanelOpen] = useState(false);
 
   const [systemPrefersDark, setSystemPrefersDark] = useState(
     () =>
@@ -429,6 +435,28 @@ const WallCalendar = () => {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const handleResize = () => {
+      setIsMobile(window.innerWidth <= MOBILE_BREAKPOINT);
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobile) {
+      setIsNotesPanelOpen(false);
+    }
+  }, [isMobile]);
+
+  useEffect(() => {
+    if (isMobile && (startDate || endDate)) {
+      setIsNotesPanelOpen(true);
+    }
+  }, [isMobile, startDate, endDate]);
 
   // Smoothly interpolate accent color
   useEffect(() => {
@@ -746,6 +774,76 @@ const WallCalendar = () => {
     currentDate.getMonth() !== today.getMonth() ||
     Boolean(startDate || endDate);
 
+  const notesEditor = (
+    <>
+      <div style={{ position: "relative" }}>
+        <textarea
+          value={activeNoteContent}
+          onChange={handleNoteChange}
+          placeholder={activeNoteType === "range" ? "Notes for range..." : "Write anything..."}
+          style={{
+            width: "100%",
+            height: isMobile ? "142px" : "158px",
+            resize: "none",
+            border: "none",
+            background: "transparent",
+            outline: "none",
+            fontFamily: "'DM Sans', sans-serif",
+            fontSize: isMobile ? "11px" : "12px",
+            color: textPrimary,
+            lineHeight: isMobile ? "24px" : "26.3px",
+            backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${
+              isMobile ? "22.7px" : "25px"
+            }, ${notesLineColor} ${isMobile ? "22.7px" : "25px"}, ${notesLineColor} ${
+              isMobile ? "24px" : "26.3px"
+            })`,
+            caretColor: displayAccent,
+            padding: "0",
+            boxSizing: "border-box",
+          }}
+        />
+      </div>
+
+      <div
+        style={{
+          marginTop: "8px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <span
+          style={{
+            fontFamily: "'DM Sans', sans-serif",
+            fontSize: "10px",
+            color: textMuted,
+            fontStyle: "italic",
+          }}
+        >
+          {currentDate.toLocaleString("en-US", { month: "long", year: "numeric" })}
+        </span>
+        {(startDate || endDate) && (
+          <button
+            type="button"
+            onClick={clearSelection}
+            style={{
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              fontSize: "10px",
+              color: "#ef4444",
+              fontFamily: "'DM Sans', sans-serif",
+              fontWeight: "500",
+              padding: "0",
+            }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+    </>
+  );
+
   // ── Shimmer keyframes injected once ──
   useEffect(() => {
     if (document.getElementById("folio-shimmer")) return;
@@ -774,16 +872,16 @@ const WallCalendar = () => {
           ? `radial-gradient(ellipse at 30% 20%, ${accentAlpha(0.12)} 0%, #0d1117 60%)`
           : `radial-gradient(ellipse at 30% 20%, ${accentAlpha(0.10)} 0%, #e8eaed 60%)`,
         display: "flex",
-        alignItems: "center",
+        alignItems: isMobile ? "flex-start" : "center",
         justifyContent: "center",
-        padding: "40px 16px",
+        padding: isMobile ? "16px 10px 80px" : "40px 16px",
         fontFamily: "'DM Sans', sans-serif",
         transition: "background 0.6s ease",
       }}
       {...globalHandlers}
     >
       {/* Outer stage — relative container for floating nav arrows */}
-      <div style={{ position: "relative", width: "100%", maxWidth: "500px" }}>
+      <div style={{ position: "relative", width: "100%", maxWidth: isMobile ? "360px" : "500px" }}>
 
         <AnimatePresence>
           {isCalendarStateChanged && (
@@ -800,18 +898,18 @@ const WallCalendar = () => {
               transition={{ duration: 0.2 }}
               style={{
                 position: "absolute",
-                left: "14px",
+                left: isMobile ? "8px" : "14px",
                 top: "8px",
                 border: `1px dashed ${accentAlpha(0.45)}`,
                 borderRadius: "999px",
                 background: isDark ? "rgba(12,18,28,0.8)" : "rgba(255,255,255,0.78)",
                 color: displayAccent,
                 fontFamily: "'DM Sans', sans-serif",
-                fontSize: "10px",
+                fontSize: isMobile ? "9px" : "10px",
                 fontWeight: 600,
                 letterSpacing: "0.12em",
                 textTransform: "uppercase",
-                padding: "5px 10px",
+                padding: isMobile ? "4px 8px" : "5px 10px",
                 cursor: "pointer",
                 zIndex: 14,
                 backdropFilter: "blur(6px)",
@@ -823,46 +921,118 @@ const WallCalendar = () => {
         </AnimatePresence>
 
         {/* ── Floating nav arrows ── */}
-        {[
-          { side: "left", onClick: goToPreviousMonth, symbol: "←", label: "Previous month" },
-          { side: "right", onClick: goToNextMonth, symbol: "→", label: "Next month" },
-        ].map(({ side, onClick, symbol, label }) => (
+        {!isMobile &&
+          [
+            { side: "left", onClick: goToPreviousMonth, symbol: "←", label: "Previous month" },
+            { side: "right", onClick: goToNextMonth, symbol: "→", label: "Next month" },
+          ].map(({ side, onClick, symbol, label }) => (
+            <div
+              key={side}
+              style={{
+                position: "absolute",
+                top: "50%",
+                [side]: "-56px",
+                transform: "translateY(-50%)",
+                zIndex: 10,
+              }}
+            >
+              <motion.button
+                type="button"
+                aria-label={label}
+                onClick={onClick}
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.95 }}
+                style={{
+                  width: "44px",
+                  height: "44px",
+                  borderRadius: "50%",
+                  border: `1.5px solid ${borderColor}`,
+                  background: isDark ? "rgba(30,35,45,0.8)" : "rgba(255,255,255,0.7)",
+                  backdropFilter: "blur(8px)",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "18px",
+                  color: textPrimary,
+                  boxShadow: `0 4px 16px rgba(0,0,0,0.15)`,
+                }}
+              >
+                {symbol}
+              </motion.button>
+            </div>
+          ))}
+
+        {isMobile && (
           <div
-            key={side}
             style={{
               position: "absolute",
-              top: "50%",
-              [side]: "-56px",
-              transform: "translateY(-50%)",
-              zIndex: 10,
+              left: "50%",
+              bottom: "-62px",
+              transform: "translateX(-50%)",
+              zIndex: 16,
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              padding: "6px 10px",
+              borderRadius: "999px",
+              border: `1px solid ${borderColor}`,
+              background: isDark ? "rgba(15,20,28,0.86)" : "rgba(255,255,255,0.86)",
+              backdropFilter: "blur(8px)",
+              boxShadow: "0 8px 20px rgba(0,0,0,0.16)",
             }}
           >
             <motion.button
               type="button"
-              aria-label={label}
-              onClick={onClick}
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.95 }}
+              aria-label="Previous month"
+              onClick={goToPreviousMonth}
+              whileTap={{ scale: 0.92 }}
               style={{
-                width: "44px",
-                height: "44px",
-                borderRadius: "50%",
-                border: `1.5px solid ${borderColor}`,
-                background: isDark ? "rgba(30,35,45,0.8)" : "rgba(255,255,255,0.7)",
-                backdropFilter: "blur(8px)",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "18px",
+                width: "34px",
+                height: "34px",
+                borderRadius: "999px",
+                border: `1px solid ${borderColor}`,
+                background: isDark ? "rgba(30,35,45,0.8)" : "rgba(255,255,255,0.75)",
                 color: textPrimary,
-                boxShadow: `0 4px 16px rgba(0,0,0,0.15)`,
+                cursor: "pointer",
+                fontSize: "16px",
               }}
             >
-              {symbol}
+              ←
+            </motion.button>
+            <span
+              style={{
+                fontSize: "10px",
+                fontWeight: 600,
+                color: textSecondary,
+                letterSpacing: "0.08em",
+                textTransform: "uppercase",
+                minWidth: "72px",
+                textAlign: "center",
+              }}
+            >
+              {MONTH_LABELS[currentDate.getMonth()]} {currentDate.getFullYear()}
+            </span>
+            <motion.button
+              type="button"
+              aria-label="Next month"
+              onClick={goToNextMonth}
+              whileTap={{ scale: 0.92 }}
+              style={{
+                width: "34px",
+                height: "34px",
+                borderRadius: "999px",
+                border: `1px solid ${borderColor}`,
+                background: isDark ? "rgba(30,35,45,0.8)" : "rgba(255,255,255,0.75)",
+                color: textPrimary,
+                cursor: "pointer",
+                fontSize: "16px",
+              }}
+            >
+              →
             </motion.button>
           </div>
-        ))}
+        )}
 
         {/* ── Theme toggle ── */}
         <motion.button
@@ -872,8 +1042,8 @@ const WallCalendar = () => {
           whileTap={{ scale: 0.9 }}
           style={{
             position: "absolute",
-            top: "-20px",
-            right: "0",
+            top: isMobile ? "8px" : "-20px",
+            right: isMobile ? "8px" : "0",
             width: "36px",
             height: "36px",
             borderRadius: "50%",
@@ -903,9 +1073,9 @@ const WallCalendar = () => {
               transition={{ duration: 0.22 }}
               style={{
                 position: "absolute",
-                top: "56px",
-                right: "10px",
-                width: "220px",
+                top: isMobile ? "52px" : "56px",
+                right: isMobile ? "8px" : "10px",
+                width: isMobile ? "min(220px, calc(100vw - 30px))" : "220px",
                 borderRadius: "10px",
                 padding: "10px",
                 border: `1px solid ${borderColor}`,
@@ -1123,15 +1293,15 @@ const WallCalendar = () => {
         {/* ── THE CALENDAR CARD ── */}
         <motion.div
           ref={cardRef}
-          onMouseMove={handleCardMouseMove}
-          onMouseLeave={handleCardMouseLeave}
-          initial={{ opacity: 0, y: 24, rotate: -0.4 }}
-          animate={{ opacity: 1, y: 0, rotate: -0.4 }}
-          whileHover={{ rotate: 0 }}
+          onMouseMove={isMobile ? undefined : handleCardMouseMove}
+          onMouseLeave={isMobile ? undefined : handleCardMouseLeave}
+          initial={{ opacity: 0, y: 24, rotate: isMobile ? 0 : -0.4 }}
+          animate={{ opacity: 1, y: 0, rotate: isMobile ? 0 : -0.4 }}
+          whileHover={isMobile ? undefined : { rotate: 0 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
           style={{
-            rotateX: springX,
-            rotateY: springY,
+            rotateX: isMobile ? 0 : springX,
+            rotateY: isMobile ? 0 : springY,
             transformPerspective: 1200,
             transformStyle: "preserve-3d",
             borderRadius: "4px",
@@ -1259,7 +1429,7 @@ const WallCalendar = () => {
                 />
 
           {/* ── Hero photo section ── */}
-          <div style={{ position: "relative", height: "280px", overflow: "hidden" }}>
+          <div style={{ position: "relative", height: isMobile ? "230px" : "280px", overflow: "hidden" }}>
             <AnimatePresence mode="wait" initial={false} custom={direction}>
               <motion.img
                 key={currentHeroImage}
@@ -1332,111 +1502,111 @@ const WallCalendar = () => {
             style={{
               background: paper,
               display: "grid",
-              gridTemplateColumns: "1fr 1.15fr",
+              gridTemplateColumns: isMobile ? "1fr" : "1fr 1.15fr",
               gap: "0",
               borderTop: `1px solid ${borderColor}`,
             }}
           >
             {/* ── Notes column ── */}
-            <div style={{
-              padding: "20px 16px 20px 20px",
-              borderRight: `1px solid ${borderColor}`,
-            }}>
+            <div
+              style={{
+                order: isMobile ? 2 : 1,
+                padding: isMobile ? "10px 12px 12px 12px" : "20px 16px 20px 20px",
+                borderRight: isMobile ? "none" : `1px solid ${borderColor}`,
+                borderTop: isMobile ? `1px solid ${borderColor}` : "none",
+              }}
+            >
               {/* Notes label */}
-              <div style={{ marginBottom: "12px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{
-                  fontFamily: "'DM Sans', sans-serif",
-                  fontSize: "9px",
-                  fontWeight: "600",
-                  letterSpacing: "0.24em",
-                  textTransform: "uppercase",
-                  color: displayAccent,
-                }}>
+              <div
+                style={{
+                  marginBottom: isMobile && !isNotesPanelOpen ? "0" : "12px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: "'DM Sans', sans-serif",
+                    fontSize: "9px",
+                    fontWeight: "600",
+                    letterSpacing: "0.24em",
+                    textTransform: "uppercase",
+                    color: displayAccent,
+                  }}
+                >
                   Notes
                 </span>
-                {activeNoteType === "range" && startDate && endDate && (
-                  <motion.span
-                    initial={{ opacity: 0, scale: 0.85 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    style={{
-                      fontSize: "9px",
-                      fontWeight: "500",
-                      padding: "2px 6px",
-                      borderRadius: "3px",
-                      background: accentAlpha(0.12),
-                      color: displayAccent,
-                    }}
-                  >
-                    {startDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                    {" – "}
-                    {endDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                  </motion.span>
-                )}
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  {activeNoteType === "range" && startDate && endDate && (
+                    <motion.span
+                      initial={{ opacity: 0, scale: 0.85 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      style={{
+                        fontSize: "9px",
+                        fontWeight: "500",
+                        padding: "2px 6px",
+                        borderRadius: "3px",
+                        background: accentAlpha(0.12),
+                        color: displayAccent,
+                      }}
+                    >
+                      {startDate.toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                      {" – "}
+                      {endDate.toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </motion.span>
+                  )}
+                  {isMobile && (
+                    <button
+                      type="button"
+                      onClick={() => setIsNotesPanelOpen((prev) => !prev)}
+                      style={{
+                        border: `1px solid ${borderColor}`,
+                        background: isDark ? "rgba(30,35,45,0.72)" : "rgba(255,255,255,0.75)",
+                        color: displayAccent,
+                        borderRadius: "999px",
+                        padding: "3px 8px",
+                        fontSize: "9px",
+                        letterSpacing: "0.1em",
+                        textTransform: "uppercase",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                      aria-label={isNotesPanelOpen ? "Hide notes panel" : "Show notes panel"}
+                    >
+                      {isNotesPanelOpen ? "Hide" : "Show"}
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* Ruled textarea */}
-              <div style={{ position: "relative" }}>
-                <textarea
-                  value={activeNoteContent}
-                  onChange={handleNoteChange}
-                  placeholder={activeNoteType === "range" ? "Notes for range..." : "Write anything..."}
-                  style={{
-                    width: "100%",
-                    height: "158px",
-                    resize: "none",
-                    border: "none",
-                    background: "transparent",
-                    outline: "none",
-                    fontFamily: "'DM Sans', sans-serif",
-                    fontSize: "12px",
-                    color: textPrimary,
-                    lineHeight: "26.3px",
-                    backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent 25px, ${notesLineColor} 25px, ${notesLineColor} 26.3px)`,
-                    caretColor: displayAccent,
-                    padding: "0",
-                    boxSizing: "border-box",
-                  }}
-                />
-              </div>
-
-              {/* Month label */}
-              <div style={{
-                marginTop: "8px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}>
-                <span style={{
-                  fontFamily: "'DM Sans', sans-serif",
-                  fontSize: "10px",
-                  color: textMuted,
-                  fontStyle: "italic",
-                }}>
-                  {currentDate.toLocaleString("en-US", { month: "long", year: "numeric" })}
-                </span>
-                {(startDate || endDate) && (
-                  <button
-                    type="button"
-                    onClick={clearSelection}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      cursor: "pointer",
-                      fontSize: "10px",
-                      color: "#ef4444",
-                      fontFamily: "'DM Sans', sans-serif",
-                      fontWeight: "500",
-                      padding: "0",
-                    }}
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
+              {isMobile ? (
+                <AnimatePresence initial={false}>
+                  {isNotesPanelOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0, y: -6 }}
+                      animate={{ opacity: 1, height: "auto", y: 0 }}
+                      exit={{ opacity: 0, height: 0, y: -6 }}
+                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                      style={{ overflow: "hidden" }}
+                    >
+                      {notesEditor}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              ) : (
+                notesEditor
+              )}
             </div>
 
             {/* ── Calendar grid column ── */}
-            <div style={{ padding: "20px 16px 16px 16px" }}>
+            <div style={{ order: 1, padding: isMobile ? "16px 12px 12px 12px" : "20px 16px 16px 16px" }}>
               {/* Weekday headers */}
               <div style={{
                 display: "grid",
@@ -1448,7 +1618,7 @@ const WallCalendar = () => {
                     key={wd}
                     style={{
                       textAlign: "center",
-                      fontSize: "9px",
+                      fontSize: isMobile ? "8px" : "9px",
                       fontWeight: "600",
                       letterSpacing: "0.12em",
                       textTransform: "uppercase",
@@ -1471,7 +1641,7 @@ const WallCalendar = () => {
                   display: "grid",
                   gridTemplateColumns: "repeat(7, 1fr)",
                   gap: "2px 0",
-                  minHeight: "216px",
+                  minHeight: isMobile ? "198px" : "216px",
                 }}
               >
                     {calendarDays.map((dayObj, idx) => {
@@ -1509,8 +1679,8 @@ const WallCalendar = () => {
                           initial={{ opacity: 0, y: 4 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: weekIdx * 0.04 + 0.2, duration: 0.25 }}
-                          whileHover={isCurrentMonth ? { scale: 1.15 } : {}}
-                          whileTap={isCurrentMonth ? { scale: 0.9 } : {}}
+                          whileHover={isCurrentMonth && !isMobile ? { scale: 1.15 } : {}}
+                          whileTap={isCurrentMonth ? { scale: isMobile ? 0.96 : 0.9 } : {}}
                           onMouseDown={(e) => {
                             if (!isCurrentMonth) return;
                             e.preventDefault();
@@ -1527,7 +1697,7 @@ const WallCalendar = () => {
                             flexDirection: "column",
                             alignItems: "center",
                             justifyContent: "center",
-                            height: "34px",
+                            height: isMobile ? "30px" : "34px",
                             width: "100%",
                             borderRadius: "50%",
                             border:
@@ -1537,7 +1707,7 @@ const WallCalendar = () => {
                             background: cellBg,
                             cursor: isCurrentMonth ? "pointer" : "default",
                             fontFamily: "'DM Serif Display', serif",
-                            fontSize: "13px",
+                            fontSize: isMobile ? "12px" : "13px",
                             fontWeight: "400",
                             color: cellColor,
                             opacity: !isCurrentMonth ? 0.35 : 1,
@@ -1573,10 +1743,10 @@ const WallCalendar = () => {
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.6, duration: 0.4 }}
                 style={{
-                  marginTop: "14px",
+                  marginTop: isMobile ? "12px" : "14px",
                   borderTop: `1px solid ${borderColor}`,
                   paddingTop: "10px",
-                  height: "168px",
+                  height: isMobile ? "156px" : "168px",
                   display: "flex",
                   flexDirection: "column",
                 }}
